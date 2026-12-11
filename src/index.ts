@@ -92,15 +92,18 @@ export class Cabidela {
     let matchCount = 0;
     const { metadata, resolvedObject } = resolvePayload(needle.path, needle.payload);
 
-    const unevaluatedProperties = new Set(
-      metadata.properties.map((r: string) => pathToString([...needle.path, r])),
-    ).difference(contextEvaluatedProperties);
+    // Use JSON Pointers for tracking, but keep the original keys for payload lookups.
+    const unevaluatedProperties = new Map<string, string>();
+    for (const key of metadata.properties) {
+      const pointer = pathToString([...needle.path, key]);
+      if (!contextEvaluatedProperties.has(pointer)) unevaluatedProperties.set(pointer, key);
+    }
 
     // Setting the additionalProperties schema to false means no additional properties will be allowed.
     if (contextAdditionalProperties === false) {
       if (unevaluatedProperties.size > 0) {
         this.throw(
-          `Additional or unevaluated properties '${Array.from(unevaluatedProperties).join(", ")}' at '${pathToString(needle.path)}' not allowed`,
+          `Additional or unevaluated properties '${Array.from(unevaluatedProperties.keys()).join(", ")}' at '${pathToString(needle.path)}' not allowed`,
           {
             ...needle,
             schema: contextAdditionalProperties,
@@ -109,10 +112,10 @@ export class Cabidela {
         );
       }
     } else {
-      for (let property of unevaluatedProperties) {
+      for (const [pointer, key] of unevaluatedProperties) {
         if (
           this.parseSubSchema({
-            path: [property.split("/").slice(-1)[0]],
+            path: [key],
             schema: contextAdditionalProperties,
             payload: resolvedObject,
             evaluatedProperties: new Set(),
@@ -121,7 +124,7 @@ export class Cabidela {
           })
         ) {
           matchCount++;
-          needle.evaluatedProperties.add(pathToString([property]));
+          needle.evaluatedProperties.add(pointer);
         }
       }
     }

@@ -55,6 +55,35 @@ describe(`additionalProperties: { "type": "string" }`, () => {
   });
 });
 
+describe("additionalProperties with JSON Pointer characters in keys", () => {
+  const validator = new FakeCabidela({
+    type: "object",
+    properties: { files: { type: "object", additionalProperties: { type: "string" } } },
+    required: ["files"],
+  });
+
+  it("accepts a required object whose keys are all file paths", () => {
+    expect(() => validator.validate({ files: { "src/a.ts": "A", "src/b.ts": "B" } })).not.toThrowError();
+  });
+
+  it("validates the full key even when its basename is a valid sibling", () => {
+    expect(() => validator.validate({ files: { "a.ts": "A", "src/a.ts": 201 } })).toThrowError();
+  });
+
+  it("tracks required additional properties by their original names", () => {
+    const required = new FakeCabidela({
+      type: "object",
+      additionalProperties: { type: "string" },
+      required: ["/a", "~1", "x~/y"],
+    });
+    expect(() => required.validate({ "/a": "A", "~1": "B", "x~/y": "C" })).not.toThrowError();
+  });
+
+  test.skipIf(process.env.AJV)("escapes slash and tilde in error paths", () => {
+    expect(() => validator.validate({ files: { "x~/y": 201 } })).toThrowError("/x~0~1y");
+  });
+});
+
 describe(`additionalProperties: extended schemas`, () => {
   let schema = {
     allOf: [
