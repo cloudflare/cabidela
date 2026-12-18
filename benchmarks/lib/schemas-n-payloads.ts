@@ -36,6 +36,49 @@ export const oneOfTwo = {
   ],
 };
 
+export const chatSchema = {
+  type: "object",
+  properties: {
+    model: { type: "string", pattern: "^[a-z0-9-]+$" },
+    temperature: { type: "number", minimum: 0, maximum: 2 },
+    messages: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          role: { type: "string", enum: ["system", "user", "assistant", "tool"] },
+          content: {
+            oneOf: [
+              { type: "string", maxLength: 100000 },
+              {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: { type: { type: "string" }, text: { type: "string" } },
+                  required: ["type"],
+                },
+              },
+            ],
+          },
+          name: { type: "string", pattern: "^[a-zA-Z0-9_-]+$" },
+        },
+        required: ["role", "content"],
+      },
+    },
+  },
+  required: ["messages"],
+};
+
+export const chatPayload = (messages: number) => ({
+  model: "llama-3",
+  temperature: 0.6,
+  messages: Array.from({ length: messages }, (_, i) => ({
+    role: i % 2 ? "assistant" : "user",
+    name: `user_${i}`,
+    content: i % 3 ? "hello world ".repeat(5) : [{ type: "text", text: "hi" }],
+  })),
+});
+
 export const imageSchema = {
   type: "object",
   properties: {

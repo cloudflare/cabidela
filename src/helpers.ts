@@ -145,7 +145,10 @@ export const resolvePayload = (path: Array<string | number>, obj: any): resolved
 
 // JSON Pointer notation https://datatracker.ietf.org/doc/html/rfc6901
 export const pathToString = (path: Array<string | number>) => {
-  return path.length == 0 ? `/` : path.map((item) => `/${item}`).join("");
+  if (path.length == 0) return "/";
+  let result = "";
+  for (const item of path) result += "/" + item;
+  return result;
 };
 
 // https://json-schema.org/understanding-json-schema/reference/type

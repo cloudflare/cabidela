@@ -20,6 +20,9 @@ This release makes validation stricter and closer to the JSON Schema spec. Paylo
 - Fixed `maxProperties` error messages reporting the `minProperties` value
 - Fixed `oneOf` branches without a `type` failing type checks
 - Fixed `not: { type: "object" }` wrongly failing for non-object values
+- Up to ~2.8x faster validation of `oneOf`/`anyOf` schemas: errors from rejected branches no longer capture stack traces, and derived `oneOf`/`anyOf`/`allOf` schemas are cached per instance
+- Because of that caching, call `setSchema()` after changing a schema object in place
+- `throw()` is now typed as returning `never`
 
 ## [0.2.4] - 2025-03-24
 

@@ -25,6 +25,8 @@ export class Cabidela {
   private schema: any;
   private options: CabidelaOptions;
   private definitions: any = {};
+  private branches = new WeakMap<object, Array<any>>();
+  private allOfs = new WeakMap<object, any>();
 
   constructor(schema: any, options?: CabidelaOptions) {
     this.schema = schema;
@@ -53,6 +55,12 @@ export class Cabidela {
 
   setSchema(schema: any) {
     this.schema = schema;
+    this.clearCaches();
+  }
+
+  private clearCaches() {
+    this.branches = new WeakMap();
+    this.allOfs = new WeakMap();
   }
 
   addSchema(subSchema: any, combine: boolean = true) {
@@ -68,7 +76,10 @@ export class Cabidela {
     } else {
       throw new Error("subSchemas need $id https://json-schema.org/understanding-json-schema/structuring#id");
     }
-    if (combine == true) traverseSchema(this.options, this.definitions, this.schema);
+    if (combine == true) {
+      this.clearCaches();
+      traverseSchema(this.options, this.definitions, this.schema);
+    }
   }
 
   getSchema() {
@@ -79,9 +90,24 @@ export class Cabidela {
     this.options = { ...this.options, ...options };
   }
 
-  throw(message: string, needle: SchemaNavigation) {
+  throw(message: string, needle: SchemaNavigation): never {
     const error = `${message}${this.options.fullErrors && needle.absorvErrors !== true && needle.errors.size > 0 ? `: ${Array.from(needle.errors).join(", ")}` : ``}`;
-    throw new Error(this.options.errorMessages ? (needle.schema.errorMessage ?? error) : error);
+    const text = this.options.errorMessages ? (needle.schema.errorMessage ?? error) : error;
+    if (needle.absorvErrors !== true) throw new Error(text);
+    // Absorbed errors are always caught internally, so skip the costly stack trace capture
+    const stackTraceLimit = Error.stackTraceLimit;
+    try {
+      Error.stackTraceLimit = 0;
+    } catch (e) {
+      throw new Error(text);
+    }
+    let absorbed: Error;
+    try {
+      absorbed = new Error(text);
+    } finally {
+      Error.stackTraceLimit = stackTraceLimit;
+    }
+    throw absorbed;
   }
 
   throwTypeMismatch(needle: SchemaNavigation, types: Set<string>) {
@@ -210,14 +236,19 @@ export class Cabidela {
     let rounds = 0;
     const defaultsCallbacks: any = [];
 
-    for (let option in list) {
+    let branches = this.branches.get(needle.schema);
+    if (!branches) {
+      const type = needle.schema.type !== undefined ? { type: needle.schema.type } : {};
+      branches = [];
+      for (const option in list) branches.push({ ...type, ...list[option] });
+      this.branches.set(needle.schema, branches);
+    }
+
+    for (const branch of branches) {
       try {
-        const matches = this.parseSubSchema({
+        this.parseSubSchema({
           ...needle,
-          schema: {
-            ...(needle.schema.type !== undefined ? { type: needle.schema.type } : {}),
-            ...list[option],
-          },
+          schema: branch,
           carryProperties: false,
           absorvErrors: true,
           deferredApplyDefaults: true,
@@ -285,11 +316,16 @@ export class Cabidela {
 
     // To validate against allOf, the given data must be valid against all of the given subschemas.
     if (needle.schema.hasOwnProperty("allOf")) {
-      const conditions = needle.schema.allOf.reduce((r: any, c: any) => Object.assign(r, c), {});
+      let allOf = this.allOfs.get(needle.schema);
+      if (!allOf) {
+        const conditions = needle.schema.allOf.reduce((r: any, c: any) => Object.assign(r, c), {});
+        allOf = { type: needle.schema.type, ...conditions };
+        this.allOfs.set(needle.schema, allOf);
+      }
       try {
         this.parseSubSchema({
           ...needle,
-          schema: { type: needle.schema.type, ...conditions },
+          schema: allOf,
           carryProperties: true,
         });
       } catch (e: any) {
