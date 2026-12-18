@@ -99,3 +99,13 @@ describe("errorMessages oneOf", () => {
     ).toThrowError(/oneOf at '\/' not met, 0 matches found: prompt required, messages need both role and content/);
   });
 });
+
+describe("errorMessages with a missing schema", () => {
+  test.skipIf(process.env.AJV)("throws a validation error, not a TypeError", () => {
+    const validator = new FakeCabidela(
+      { type: "object", properties: { a: { type: "string" } }, additionalProperties: undefined },
+      { errorMessages: true },
+    );
+    expect(() => validator.validate({ a: "x", b: 1 })).toThrowError(/No schema for path/);
+  });
+});

@@ -74,3 +74,39 @@ describe("$merge", () => {
     });
   });
 });
+
+describe("$merge arrays and mismatched types", () => {
+  test.skipIf(process.env.AJV)("arrays of objects are concatenated", () => {
+    const cabidela = new FakeCabidela(
+      { $merge: { source: { oneOf: [{ type: "string" }] }, with: { oneOf: [{ type: "number" }] } } },
+      { useMerge: true },
+    );
+    expect(cabidela.getSchema()).toStrictEqual({ oneOf: [{ type: "string" }, { type: "number" }] });
+  });
+
+  test.skipIf(process.env.AJV)("with wins when the types differ", () => {
+    const cabidela = new FakeCabidela(
+      { $merge: { source: { type: "object", enum: { a: 1 }, default: null }, with: { enum: ["a"], default: { b: 1 } } } },
+      { useMerge: true },
+    );
+    expect(cabidela.getSchema()).toStrictEqual({ type: "object", enum: ["a"], default: { b: 1 } });
+  });
+});
+
+describe("$merge with property names from Object.prototype", () => {
+  test.skipIf(process.env.AJV)("constructor", () => {
+    const cabidela = new FakeCabidela(
+      {
+        $merge: {
+          source: { type: "object", properties: { constructor: { type: "string" } } },
+          with: { properties: { foo: { type: "string" } } },
+        },
+      },
+      { useMerge: true },
+    );
+    // toStrictEqual treats an own "constructor" key as the object's type, so compare the JSON
+    expect(JSON.stringify(cabidela.getSchema())).toBe(
+      JSON.stringify({ type: "object", properties: { constructor: { type: "string" }, foo: { type: "string" } } }),
+    );
+  });
+});

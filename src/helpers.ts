@@ -24,13 +24,15 @@ export const parse$ref = (ref: string) => {
   };
 };
 
-function deepMerge(target: any, source: any) {
-  const result = Array(target) && Array.isArray(source) ? target.concat(source) : { ...target, ...source };
-  for (const key of Object.keys(result)) {
-    result[key] =
-      typeof target[key] == "object" && typeof source[key] == "object"
-        ? deepMerge(target[key], source[key])
-        : structuredClone(result[key]);
+const isObject = (value: any) => typeof value == "object" && value !== null && !Array.isArray(value);
+
+// Arrays are concatenated, objects are merged key by key, otherwise source wins
+function deepMerge(target: any, source: any): any {
+  if (Array.isArray(target) && Array.isArray(source)) return structuredClone([...target, ...source]);
+  if (!isObject(target) || !isObject(source)) return structuredClone(source === undefined ? target : source);
+  const result: any = {};
+  for (const key of new Set([...Object.keys(target), ...Object.keys(source)])) {
+    result[key] = Object.hasOwn(source, key) ? deepMerge(target[key], source[key]) : structuredClone(target[key]);
   }
   return result;
 }

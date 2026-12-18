@@ -92,7 +92,7 @@ export class Cabidela {
 
   throw(message: string, needle: SchemaNavigation): never {
     const error = `${message}${this.options.fullErrors && needle.absorvErrors !== true && needle.errors.size > 0 ? `: ${Array.from(needle.errors).join(", ")}` : ``}`;
-    const text = this.options.errorMessages ? (needle.schema.errorMessage ?? error) : error;
+    const text = this.options.errorMessages ? (needle.schema?.errorMessage ?? error) : error;
     if (needle.absorvErrors !== true) throw new Error(text);
     // Absorbed errors are always caught internally, so skip the costly stack trace capture
     const stackTraceLimit = Error.stackTraceLimit;
@@ -127,15 +127,18 @@ export class Cabidela {
     let matchCount = 0;
     const { metadata, resolvedObject } = resolvePayload(needle.path, needle.payload);
 
-    const unevaluatedProperties = new Set(
-      metadata.properties.map((r: string) => pathToString([...needle.path, r])),
-    ).difference(contextEvaluatedProperties);
+    // Maps each unevaluated key to its path
+    const unevaluatedProperties = new Map<string, string>();
+    for (const key of metadata.properties) {
+      const path = pathToString([...needle.path, key]);
+      if (!contextEvaluatedProperties.has(path)) unevaluatedProperties.set(key, path);
+    }
 
     // Setting the additionalProperties schema to false means no additional properties will be allowed.
     if (contextAdditionalProperties === false) {
       if (unevaluatedProperties.size > 0) {
         this.throw(
-          `Additional or unevaluated properties '${Array.from(unevaluatedProperties).join(", ")}' at '${pathToString(needle.path)}' not allowed`,
+          `Additional or unevaluated properties '${Array.from(unevaluatedProperties.values()).join(", ")}' at '${pathToString(needle.path)}' not allowed`,
           {
             ...needle,
             schema: contextAdditionalProperties,
@@ -144,10 +147,10 @@ export class Cabidela {
         );
       }
     } else {
-      for (let property of unevaluatedProperties) {
+      for (const [key, path] of unevaluatedProperties) {
         if (
           this.parseSubSchema({
-            path: [property.split("/").slice(-1)[0]],
+            path: [key],
             schema: contextAdditionalProperties,
             payload: resolvedObject,
             evaluatedProperties: new Set(),
@@ -156,7 +159,7 @@ export class Cabidela {
           })
         ) {
           matchCount++;
-          needle.evaluatedProperties.add(pathToString([property]));
+          needle.evaluatedProperties.add(path);
         }
       }
     }
@@ -165,21 +168,22 @@ export class Cabidela {
 
   // Iterates through the properties of an "object" schema
   parseObject(needle: SchemaNavigation): boolean {
-    if (needle.schema.hasOwnProperty("minProperties")) {
-      if (Object.keys(needle.payload).length < needle.schema.minProperties) {
-        this.throw(
-          `minProperties at '${pathToString(needle.path)}' is ${needle.schema.minProperties}, got ${Object.keys(needle.payload).length}`,
-          needle,
-        );
-      }
-    }
-
-    if (needle.schema.hasOwnProperty("maxProperties")) {
-      if (Object.keys(needle.payload).length > needle.schema.maxProperties) {
-        this.throw(
-          `maxProperties at '${pathToString(needle.path)}' is ${needle.schema.maxProperties}, got ${Object.keys(needle.payload).length}`,
-          needle,
-        );
+    if (needle.schema.hasOwnProperty("minProperties") || needle.schema.hasOwnProperty("maxProperties")) {
+      const { metadata } = resolvePayload(needle.path, needle.payload);
+      // Properties counts only apply to objects, an absent property isn't checked
+      if (metadata.types.has("object")) {
+        if (metadata.size < needle.schema.minProperties) {
+          this.throw(
+            `minProperties at '${pathToString(needle.path)}' is ${needle.schema.minProperties}, got ${metadata.size}`,
+            needle,
+          );
+        }
+        if (metadata.size > needle.schema.maxProperties) {
+          this.throw(
+            `maxProperties at '${pathToString(needle.path)}' is ${needle.schema.maxProperties}, got ${metadata.size}`,
+            needle,
+          );
+        }
       }
     }
 
@@ -240,20 +244,25 @@ export class Cabidela {
     if (!branches) {
       const type = needle.schema.type !== undefined ? { type: needle.schema.type } : {};
       branches = [];
-      for (const option in list) branches.push({ ...type, ...list[option] });
+      for (const option in list) branches.push(list[option] === false ? false : { ...type, ...list[option] });
       this.branches.set(needle.schema, branches);
     }
 
+    // Each branch records evaluated properties in its own set, kept only if the branch matches
+    const evaluated: Array<Set<string>> = [];
     for (const branch of branches) {
+      const evaluatedProperties = new Set(needle.evaluatedProperties);
       try {
         this.parseSubSchema({
           ...needle,
           schema: branch,
+          evaluatedProperties,
           carryProperties: false,
           absorvErrors: true,
           deferredApplyDefaults: true,
         });
         rounds++;
+        evaluated.push(evaluatedProperties);
         if (breakCondition && breakCondition(rounds)) break;
         defaultsCallbacks.push(...needle.defaultsCallbacks);
         needle.defaultsCallbacks = [];
@@ -264,6 +273,8 @@ export class Cabidela {
     }
     for (const callback of defaultsCallbacks) callback();
     needle.defaultsCallbacks = [];
+    // Applied defaults are recorded in the branch sets, so merge them last
+    for (const set of evaluated) for (const property of set) needle.evaluatedProperties.add(property);
     return rounds;
   }
 
@@ -271,6 +282,14 @@ export class Cabidela {
   parseSubSchema(needle: SchemaNavigation): number {
     if (needle.schema == undefined) {
       this.throw(`No schema for path '${pathToString(needle.path)}'`, needle);
+    }
+
+    // The false schema doesn't allow any value
+    if (needle.schema === false) {
+      if (resolvePayload(needle.path, needle.payload).resolvedObject !== undefined) {
+        this.throw(`'${pathToString(needle.path)}' not allowed`, needle);
+      }
+      return 0;
     }
 
     // https://json-schema.org/understanding-json-schema/reference/combining#not
@@ -317,9 +336,13 @@ export class Cabidela {
     // To validate against allOf, the given data must be valid against all of the given subschemas.
     if (needle.schema.hasOwnProperty("allOf")) {
       let allOf = this.allOfs.get(needle.schema);
-      if (!allOf) {
-        const conditions = needle.schema.allOf.reduce((r: any, c: any) => Object.assign(r, c), {});
-        allOf = { type: needle.schema.type, ...conditions };
+      if (allOf === undefined) {
+        allOf = needle.schema.allOf.includes(false)
+          ? false
+          : {
+              ...(needle.schema.type !== undefined ? { type: needle.schema.type } : {}),
+              ...needle.schema.allOf.reduce((r: any, c: any) => Object.assign(r, c), {}),
+            };
         this.allOfs.set(needle.schema, allOf);
       }
       try {
@@ -344,6 +367,8 @@ export class Cabidela {
       if (resolvedObject !== undefined && !metadata.types.has("array")) {
         this.throwTypeMismatch(needle, metadata.types);
       }
+      // Without items, any item is allowed
+      if (needle.schema.items === undefined) return resolvedObject !== undefined ? 1 : 0;
       let matched = 0;
       for (let item in resolvedObject) {
         matched += this.parseSubSchema({

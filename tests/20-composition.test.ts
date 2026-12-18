@@ -211,3 +211,53 @@ describe("oneOf branches without a type", () => {
     expect(() => validator.validate({ x: "xyz" })).toThrowError();
   });
 });
+
+describe("allOf without a type", () => {
+  const validator = new FakeCabidela({
+    type: "object",
+    properties: { s: { allOf: [{ minLength: 1 }, { maxLength: 3 }] } },
+    required: ["s"],
+  });
+
+  it("valid", () => {
+    expect(() => validator.validate({ s: "abc" })).not.toThrowError();
+  });
+});
+
+describe("failed branches don't leak evaluated properties", () => {
+  const validator = new FakeCabidela({
+    type: "object",
+    properties: {
+      x: {
+        oneOf: [
+          { type: "object", additionalProperties: {}, required: ["must"] },
+          { type: "object", properties: { a: { type: "number" } }, unevaluatedProperties: false },
+        ],
+      },
+    },
+  });
+
+  // The AJV used by the tests is draft-07, which ignores unevaluatedProperties (AJV 2020 agrees with this test)
+  test.skipIf(process.env.AJV)("second branch still rejects the unevaluated key", () => {
+    expect(() => validator.validate({ x: { a: 1, k: "s" } })).toThrowError();
+  });
+  it("second branch matches", () => {
+    expect(() => validator.validate({ x: { a: 1 } })).not.toThrowError();
+  });
+});
+
+describe("false in composition", () => {
+  it("oneOf", () => {
+    const validator = new FakeCabidela({ oneOf: [false, { type: "string" }] });
+    expect(() => validator.validate("x")).not.toThrowError();
+    expect(() => validator.validate(1)).toThrowError();
+  });
+  it("anyOf", () => {
+    const validator = new FakeCabidela({ anyOf: [false] });
+    expect(() => validator.validate("x")).toThrowError();
+  });
+  it("allOf", () => {
+    const validator = new FakeCabidela({ allOf: [false, { type: "string" }] });
+    expect(() => validator.validate("x")).toThrowError();
+  });
+});

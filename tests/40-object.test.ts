@@ -229,3 +229,48 @@ describe(`Size`, () => {
     expect(() => validator.validate({ a: 0, b: 1, c: 2, d: 3 })).toThrowError();
   });
 });
+
+describe("minProperties and maxProperties on a nested object", () => {
+  const validator = new FakeCabidela({
+    type: "object",
+    properties: { x: { type: "object", minProperties: 2, maxProperties: 3 } },
+  });
+
+  it("counts the nested object's keys, not the root's", () => {
+    expect(() => validator.validate({ x: { a: 1 }, y: 1, z: 1 })).toThrowError();
+    expect(() => validator.validate({ x: { a: 1, b: 2, c: 3, d: 4 } })).toThrowError();
+    expect(() => validator.validate({ x: { a: 1, b: 2 } })).not.toThrowError();
+  });
+  it("absent", () => {
+    expect(() => validator.validate({})).not.toThrowError();
+  });
+});
+
+describe("additionalProperties schema", () => {
+  it("satisfies required", () => {
+    const validator = new FakeCabidela({
+      type: "object",
+      additionalProperties: { type: "string" },
+      required: ["a"],
+    });
+    expect(() => validator.validate({ a: "x" })).not.toThrowError();
+    expect(() => validator.validate({ b: "x" })).toThrowError();
+  });
+  it("checks keys containing a slash", () => {
+    const validator = new FakeCabidela({ type: "object", additionalProperties: { type: "string" } });
+    expect(() => validator.validate({ "a/b": "x" })).not.toThrowError();
+    expect(() => validator.validate({ "a/b": 1 })).toThrowError();
+  });
+});
+
+describe("false schema", () => {
+  const validator = new FakeCabidela({ type: "object", properties: { x: false, y: { type: "string" } } });
+
+  it("rejects a present property", () => {
+    expect(() => validator.validate({ x: 1 })).toThrowError();
+    expect(() => validator.validate({ x: null })).toThrowError();
+  });
+  it("allows an absent property", () => {
+    expect(() => validator.validate({ y: "y" })).not.toThrowError();
+  });
+});

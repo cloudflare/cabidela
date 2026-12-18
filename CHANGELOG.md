@@ -20,6 +20,15 @@ This release makes validation stricter and closer to the JSON Schema spec. Paylo
 - Fixed `maxProperties` error messages reporting the `minProperties` value
 - Fixed `oneOf` branches without a `type` failing type checks
 - Fixed `not: { type: "object" }` wrongly failing for non-object values
+- Fixed `minProperties`/`maxProperties` on nested objects counting the root payload's keys
+- Fixed properties matched by an `additionalProperties` schema not satisfying `required`
+- Fixed `additionalProperties` checking keys that contain `/` under the wrong name
+- Fixed `allOf` entries without a `type` failing type checks when the parent schema has no `type`
+- Fixed properties evaluated by a failed `oneOf`/`anyOf` branch counting as evaluated for `unevaluatedProperties`
+- `{ type: "array" }` without `items` now allows any items instead of failing
+- The `false` schema now rejects any value as a property, `additionalProperties`, `items` (except arrays of numbers/strings, which skip `items`) or `oneOf`/`anyOf`/`allOf` entry
+- Fixed a `TypeError` when `errorMessages` is set and a schema is missing
+- Fixed `$merge` merging arrays of objects pairwise instead of concatenating them, and crashing when merging an object with an array
 - Up to ~2.8x faster validation of `oneOf`/`anyOf` schemas: errors from rejected branches no longer capture stack traces, and derived `oneOf`/`anyOf`/`allOf` schemas are cached per instance
 - Because of that caching, call `setSchema()` after changing a schema object in place
 - `throw()` is now typed as returning `never`
