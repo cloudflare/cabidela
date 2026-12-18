@@ -6,6 +6,34 @@ export type metaData = {
   properties: Array<string>;
 };
 
+// Evaluated property paths. A layer records its own additions and looks up the rest in its parent, so oneOf/anyOf
+// branches and allOf entries are evaluated without copying, and only merged into the parent if they pass.
+export class EvaluatedProperties {
+  private own = new Set<string>();
+  private merged = false;
+  constructor(private parent?: EvaluatedProperties) {}
+
+  has(path: string): boolean {
+    return this.own.has(path) || (this.parent?.has(path) ?? false);
+  }
+
+  add(path: string) {
+    this.own.add(path);
+    // e.g. deferred defaults applied after their branch was merged
+    if (this.merged) this.parent?.add(path);
+    return this;
+  }
+
+  layer() {
+    return new EvaluatedProperties(this);
+  }
+
+  merge() {
+    this.merged = true;
+    for (const path of this.own) this.parent?.add(path);
+  }
+}
+
 export type resolvedResponse = {
   metadata: metaData;
   resolvedObject: any;

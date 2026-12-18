@@ -33,7 +33,13 @@ Node 22 (see `.nvmrc`; CI uses 22.10.0). The code uses `Set.prototype.difference
 - `oneOf` counts every branch that validates without throwing (`rounds++` in `parseList`). Anything that lets a non-matching branch return without throwing creates false "2 matches found" errors. Branches must throw on type mismatch.
 - An absent optional property with a `oneOf` schema is skipped (returns 0) and applies no branch defaults.
 - `parseList` only adds `type` to a branch when the parent schema has one.
-- Nested `anyOf`/`allOf` failures still pass silently (only root-level failures throw). Known gap; fixing it is a behaviour change.
+- `oneOf`/`anyOf`/`allOf` failures throw at any level when the value is present; for an absent optional property they return 0 instead.
+- `required` passes when the key is present in the payload (or was set by a default). An absent optional object's own `required` isn't checked.
+- Evaluated properties (for `unevaluatedProperties`) live in `EvaluatedProperties` layers: `oneOf`/`anyOf` branches, `allOf` entries and `not` each get a `layer()`, merged into the parent only when they pass (never for `not`). Never copy the whole set per branch: it holds every evaluated path in the payload, so copying makes validation quadratic (check `benchmarks/20-chat.bench.ts`).
+- `allOf` checks each entry separately (with the parent's `type`), it doesn't merge them.
+- After a `oneOf`/`anyOf` matches, `parseRest` checks the rest of the schema (cached per schema, annotation-only keywords ignored).
+- Defaults: an absent array/object takes its own `default` and is then validated and filled in. Without one, its properties' defaults create it only if they meet all its `required` keys (a deliberate Cabidela feature, tested in `50-defaults`; AJV never creates objects). Deferred defaults (inside `oneOf`/`anyOf` branches) never replace a value that's already set.
+- The tests' AJV is draft-07 with `removeAdditional: true`: it ignores `unevaluatedProperties` and strips extra properties instead of rejecting them. Check such cases against `ajv/dist/2020` directly and skip them under AJV.
 - `type` arrays (e.g. `["string", "null"]`) are not supported.
 - Binary arrays (only numbers/strings) skip `items` validation on purpose.
 - Error message text is part of the public contract: downstream code and tests match on it (e.g. `oneOf at '/' not met, N matches found`). Changing it is a breaking change.
