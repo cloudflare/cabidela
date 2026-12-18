@@ -14,7 +14,7 @@ Cabidela (`@cloudflare/cabidela`) is a small, eval-less JSON Schema validator th
 
 ## Commands
 
-Node 22 (see `.nvmrc`; CI uses 22.10.0). The code uses `Set.prototype.difference`/`union`, which need Node 22+.
+Node 22 or later (see `.nvmrc`; CI uses Node 24, which npm trusted publishing needs). The code uses `Set.prototype.difference`/`union`, which need Node 22+.
 
 - `npm test`: Cabidela test suite.
 - `npm run test-all`: Cabidela suite, then the same suite against AJV (`AJV=true`).
@@ -48,7 +48,8 @@ Performance: most users create a new `Cabidela` per payload, so per-instance cac
 
 ## Releasing
 
-- **Every push to `main` publishes to npm and GitHub Packages and creates a GitHub release** (`.github/workflows/npm-publish-github-packages.yml`), using the version in `package.json`. Bump the version and date the `CHANGELOG.md` entry before merging to `main`; pushing an already-published version makes the job fail.
+- **Every push to `main` publishes to npm and GitHub Packages and creates a GitHub release** (`.github/workflows/npm-publish-github-packages.yml`) if the version in `package.json` isn't on npm yet. Bump the version and date the `CHANGELOG.md` entry before merging to `main`; without a bump, nothing is published.
+- npm publishing uses trusted publishing (OIDC), not a token: the trusted publisher on npmjs.com is tied to this repository and the workflow's filename, so renaming the workflow breaks publishing.
 - Work happens on `dev` and is merged into `main` through a pull request.
 - Users typically depend on a caret range, and on 0.x versions `^0.2.4` accepts any 0.2.x, so behaviour changes must bump the minor version (0.x.0), not the patch.
 - Record user-visible behaviour changes in `CHANGELOG.md`, including stricter or looser validation and error message changes.
