@@ -84,6 +84,15 @@ export class Cabidela {
     throw new Error(this.options.errorMessages ? (needle.schema.errorMessage ?? error) : error);
   }
 
+  throwTypeMismatch(needle: SchemaNavigation, types: Set<string>) {
+    this.throw(
+      `Type mismatch of '${pathToString(needle.path)}', '${needle.schema.type}' not in ${Array.from(types)
+        .map((e) => `'${e}'`)
+        .join(",")}`,
+      needle,
+    );
+  }
+
   parseAdditionalProperties(
     needle: SchemaNavigation,
     contextAdditionalProperties: any,
@@ -205,7 +214,10 @@ export class Cabidela {
       try {
         const matches = this.parseSubSchema({
           ...needle,
-          schema: { type: needle.schema.type, ...list[option] },
+          schema: {
+            ...(needle.schema.type !== undefined ? { type: needle.schema.type } : {}),
+            ...list[option],
+          },
           carryProperties: false,
           absorvErrors: true,
           deferredApplyDefaults: true,
@@ -248,6 +260,10 @@ export class Cabidela {
 
     // To validate against oneOf, the given data must be valid against exactly one of the given subschemas.
     if (needle.schema.hasOwnProperty("oneOf")) {
+      // An absent optional property has nothing to match against
+      if (needle.path.length > 0 && resolvePayload(needle.path, needle.payload).resolvedObject === undefined) {
+        return 0;
+      }
       const rounds = this.parseList(needle.schema.oneOf, needle, (r: number) => r !== 1);
       if (rounds !== 1) {
         this.throw(`oneOf at '${pathToString(needle.path)}' not met, ${rounds} matches found`, needle);
@@ -289,6 +305,9 @@ export class Cabidela {
 
     // array, but object is not binary
     if (needle.schema.type === "array" && !metadata.types.has("binary") && !metadata.types.has("string")) {
+      if (resolvedObject !== undefined && !metadata.types.has("array")) {
+        this.throwTypeMismatch(needle, metadata.types);
+      }
       let matched = 0;
       for (let item in resolvedObject) {
         matched += this.parseSubSchema({
@@ -299,6 +318,9 @@ export class Cabidela {
       }
       return matched;
     } else if (needle.schema.type === "object" || needle.schema.properties) {
+      if (needle.schema.type === "object" && resolvedObject !== undefined && !metadata.types.has("object")) {
+        this.throwTypeMismatch(needle, metadata.types);
+      }
       return this.parseObject(needle) ? 1 : 0;
     } else if (resolvedObject !== undefined) {
       // This has to be before type checking
@@ -333,12 +355,7 @@ export class Cabidela {
       }
       // This has to be after handling enum
       if (needle.schema.hasOwnProperty("type") && !metadata.types.has(needle.schema.type)) {
-        this.throw(
-          `Type mismatch of '${pathToString(needle.path)}', '${needle.schema.type}' not in ${Array.from(metadata.types)
-            .map((e) => `'${e}'`)
-            .join(",")}`,
-          needle,
-        );
+        this.throwTypeMismatch(needle, metadata.types);
       }
       /* If property === true, then it's declared validated no matter what the value is */
       if (needle.schema !== true) {

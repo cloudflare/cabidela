@@ -2,11 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.2.5] - 2025-03-27
+## [0.3.0] - Unreleased
+
+This release makes validation stricter and closer to the JSON Schema spec. Payloads that passed before may now fail, and vice versa.
+
+### Added
+
+- `$patch` keyword (opt-in with `usePatch: true`) to remove properties from a schema
 
 ### Changed
 
-- Improved error handling for oneOf, anyOf, allOf
+- Nested `oneOf` is now enforced. Previously only a root-level `oneOf` could fail; nested ones passed silently
+- `oneOf` now counts a branch as a match whenever it validates. For example, `{}` now matches `{ type: "object", properties: { a: { type: "string" } } }`, so schemas that rely on such a branch failing will now accept more payloads
+- `type: "object"` and `type: "array"` now reject values of the wrong type, including `null`
+- An absent optional property with a `oneOf` schema is skipped instead of failing
+- `oneOf` error messages now end in `N matches found` instead of `N matches`
+- Fixed `maxProperties` error messages reporting the `minProperties` value
+- Fixed `oneOf` branches without a `type` failing type checks
+- Fixed `not: { type: "object" }` wrongly failing for non-object values
 
 ## [0.2.4] - 2025-03-24
 
