@@ -48,3 +48,15 @@ describe("types", () => {
     expect(() => validator.validate({ null: "" })).toThrowError();
   });
 });
+
+describe("array without items", () => {
+  const validator = new FakeCabidela({ type: "object", properties: { a: { type: "array" } }, required: ["a"] });
+
+  it("allows any items", () => {
+    expect(() => validator.validate({ a: [{ x: 1 }, [1], "s"] })).not.toThrowError();
+    expect(() => validator.validate({ a: [] })).not.toThrowError();
+  });
+  it("still checks the type", () => {
+    expect(() => validator.validate({ a: { x: 1 } })).toThrowError();
+  });
+});

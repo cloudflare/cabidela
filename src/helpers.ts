@@ -6,6 +6,35 @@ export type metaData = {
   properties: Array<string>;
 };
 
+// Evaluated property paths. A layer records its own additions and looks up the rest in its parent, so oneOf/anyOf
+// branches and allOf entries are evaluated without copying, and only merged into the parent if they pass.
+export class EvaluatedProperties {
+  // created on the first add: most layers never record anything
+  private own: Set<string> | undefined;
+  private merged = false;
+  constructor(private parent?: EvaluatedProperties) {}
+
+  has(path: string): boolean {
+    return (this.own?.has(path) ?? false) || (this.parent?.has(path) ?? false);
+  }
+
+  add(path: string) {
+    (this.own ??= new Set()).add(path);
+    // e.g. deferred defaults applied after their branch was merged
+    if (this.merged) this.parent?.add(path);
+    return this;
+  }
+
+  layer() {
+    return new EvaluatedProperties(this);
+  }
+
+  merge() {
+    this.merged = true;
+    if (this.own) for (const path of this.own) this.parent?.add(path);
+  }
+}
+
 export type resolvedResponse = {
   metadata: metaData;
   resolvedObject: any;
@@ -24,13 +53,24 @@ export const parse$ref = (ref: string) => {
   };
 };
 
-function deepMerge(target: any, source: any) {
-  const result = Array(target) && Array.isArray(source) ? target.concat(source) : { ...target, ...source };
-  for (const key of Object.keys(result)) {
-    result[key] =
-      typeof target[key] == "object" && typeof source[key] == "object"
-        ? deepMerge(target[key], source[key])
-        : structuredClone(result[key]);
+// Arrays are concatenated, objects are merged key by key, otherwise source wins
+function deepMerge(target: any, source: any): any {
+  if (Array.isArray(target) && Array.isArray(source)) return structuredClone([...target, ...source]);
+  if (!isObject(target) || !isObject(source)) return structuredClone(source === undefined ? target : source);
+  const result: any = {};
+  for (const key of new Set([...Object.keys(target), ...Object.keys(source)])) {
+    result[key] = Object.hasOwn(source, key) ? deepMerge(target[key], source[key]) : structuredClone(target[key]);
+  }
+  return result;
+}
+
+// A null in the patch removes that key, an object patches the value recursively, anything else is ignored
+function deepPatch(target: any, patch: any): any {
+  if (!isObject(target) || !isObject(patch)) return structuredClone(target);
+  const result: any = {};
+  for (const key of Object.keys(target)) {
+    if (!Object.hasOwn(patch, key)) result[key] = structuredClone(target[key]);
+    else if (patch[key] !== null) result[key] = deepPatch(target[key], patch[key]);
   }
   return result;
 }
@@ -38,6 +78,7 @@ function deepMerge(target: any, source: any) {
 export const traverseSchema = (options: CabidelaOptions, definitions: any, obj: any) => {
   const ts = (obj: any, cb?: any) => {
     let hits: number;
+    if (!obj) return;
     do {
       hits = 0;
       for (const key of Object.keys(obj)) {
@@ -48,6 +89,17 @@ export const traverseSchema = (options: CabidelaOptions, definitions: any, obj: 
           });
           if (options.useMerge && key == "$merge") {
             const merge = deepMerge(obj[key].source, obj[key].with);
+            if (cb) {
+              cb(merge);
+            } else {
+              // root level
+              hits++;
+              Object.assign(obj, merge);
+              delete obj[key];
+            }
+          }
+          if (options.usePatch && key == "$patch") {
+            const merge = deepPatch(obj[key].source, obj[key].with);
             if (cb) {
               cb(merge);
             } else {
@@ -76,7 +128,7 @@ export const traverseSchema = (options: CabidelaOptions, definitions: any, obj: 
           }
         }
       }
-    } while (hits > 0);
+    } while (obj && hits > 0);
   };
   ts(obj);
 };
@@ -108,6 +160,18 @@ export const traverseSchema = (options: CabidelaOptions, definitions: any, obj: 
 
   */
 
+// Like resolvePayload, without the metadata
+export const resolvePath = (path: Array<string | number>, obj: any): any => {
+  let value = obj;
+  for (const key of path) {
+    if (!value) return undefined;
+    value = value[key];
+  }
+  return value;
+};
+
+export const isObject = (value: any) => typeof value == "object" && value !== null && !Array.isArray(value);
+
 export const resolvePayload = (path: Array<string | number>, obj: any): resolvedResponse => {
   let resolvedObject = path.reduce(function (prev, curr) {
     return prev ? prev[curr] : undefined;
@@ -118,7 +182,10 @@ export const resolvePayload = (path: Array<string | number>, obj: any): resolved
 
 // JSON Pointer notation https://datatracker.ietf.org/doc/html/rfc6901
 export const pathToString = (path: Array<string | number>) => {
-  return path.length == 0 ? `/` : path.map((item) => `/${item}`).join("");
+  if (path.length == 0) return "/";
+  let result = "";
+  for (const item of path) result += "/" + item;
+  return result;
 };
 
 // https://json-schema.org/understanding-json-schema/reference/type
