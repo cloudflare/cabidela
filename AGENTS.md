@@ -1,0 +1,52 @@
+# AGENTS.md
+
+Cabidela (`@cloudflare/cabidela`) is a small, eval-less JSON Schema validator that runs in Cloudflare Workers. It is published to npm and used in production, so behaviour changes matter more than new features.
+
+## Layout
+
+- `src/index.ts`: the `Cabidela` class. `parseSubSchema` is the recursive validator; `parseList` evaluates `oneOf`/`anyOf` branches; `parseObject` handles properties, `required`, `additionalProperties` and `unevaluatedProperties`.
+- `src/helpers.ts`: schema pre-processing (`traverseSchema` resolves `$ref`, `$merge`, `$patch`), `resolvePayload`, `getMetaData` (detects payload types; arrays made only of numbers/strings also get the `binary` pseudo-type) and `pathToString` (JSON Pointer paths, root is `/`).
+- `tests/`: vitest suites, numbered by area (`20-composition`, `50-defaults`, `60-error-messages`, ...). `tests/lib/fake-cabidela.ts` wraps either Cabidela or AJV with the same API.
+- `benchmarks/`: vitest benches comparing Cabidela with AJV.
+- `scripts/`: ad-hoc experiment scripts, not part of the build or tests.
+- `demo/`: separate Workers playground app with its own `package.json`.
+- `README.md` is the user documentation; keep it in sync with any option or keyword change.
+
+## Commands
+
+Node 22 (see `.nvmrc`; CI uses 22.10.0). The code uses `Set.prototype.difference`/`union`, which need Node 22+.
+
+- `npm test`: Cabidela test suite.
+- `npm run test-all`: Cabidela suite, then the same suite against AJV (`AJV=true`).
+- `npm run build`: builds `dist/` (CJS, ESM, `.d.ts`) with tsup.
+- `npm run benchmark`: benchmarks.
+
+## Testing rules
+
+- Every test runs twice: against Cabidela and against AJV. AJV is the reference for spec behaviour, so a new test that passes in Cabidela but fails under AJV means the expectation (or Cabidela) is wrong.
+- Use `test.skipIf(process.env.AJV)` only for Cabidela-specific features AJV does not have (`$merge`, `$patch`, `getSchema`, error message text, Cabidela-only quirks).
+- Known pre-existing AJV failure: `70-complex-examples > multiple $merges and $refs` (AJV can't do `$merge` and the test isn't skipped). Don't treat it as a regression.
+- Add regression tests for every bug fix, and include the negative case (input that must still be rejected).
+
+## Behaviour-sensitive areas
+
+- `oneOf` counts every branch that validates without throwing (`rounds++` in `parseList`). Anything that lets a non-matching branch return without throwing creates false "2 matches found" errors. Branches must throw on type mismatch.
+- An absent optional property with a `oneOf` schema is skipped (returns 0) and applies no branch defaults.
+- `parseList` only adds `type` to a branch when the parent schema has one.
+- Nested `anyOf`/`allOf` failures still pass silently (only root-level failures throw). Known gap; fixing it is a behaviour change.
+- `type` arrays (e.g. `["string", "null"]`) are not supported.
+- Binary arrays (only numbers/strings) skip `items` validation on purpose.
+- Error message text is part of the public contract: downstream code and tests match on it (e.g. `oneOf at '/' not met, N matches found`). Changing it is a breaking change.
+
+## Releasing
+
+- **Every push to `main` publishes to npm and GitHub Packages and creates a GitHub release** (`.github/workflows/npm-publish-github-packages.yml`), using the version in `package.json`. Bump the version and date the `CHANGELOG.md` entry before merging to `main`; pushing an already-published version makes the job fail.
+- Work happens on `dev` and is merged into `main` through a pull request.
+- Users typically depend on a caret range, and on 0.x versions `^0.2.4` accepts any 0.2.x, so behaviour changes must bump the minor version (0.x.0), not the patch.
+- Record user-visible behaviour changes in `CHANGELOG.md`, including stricter or looser validation and error message changes.
+
+## Style
+
+- TypeScript, 2-space indent, 120-column lines, LF (`.editorconfig`); Prettier defaults otherwise.
+- Keep the runtime dependency-free and eval-free so it keeps working in Workers.
+- Comments are sparse; add one only when the behaviour isn't obvious from the code.
