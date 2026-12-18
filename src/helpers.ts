@@ -64,18 +64,13 @@ function deepMerge(target: any, source: any): any {
   return result;
 }
 
-function deepPatch(target: any, source: any) {
-  const result = { ...target };
+// A null in the patch removes that key, an object patches the value recursively, anything else is ignored
+function deepPatch(target: any, patch: any): any {
+  if (!isObject(target) || !isObject(patch)) return structuredClone(target);
+  const result: any = {};
   for (const key of Object.keys(target)) {
-    if (typeof target[key] == "object" && typeof source[key] == "object") {
-      const patch = deepPatch(target[key], source[key]);
-      if (patch) result[key] = patch;
-      else delete result[key];
-    } else if (source === null) {
-      return null;
-    } else {
-      result[key] = structuredClone(result[key]);
-    }
+    if (!Object.hasOwn(patch, key)) result[key] = structuredClone(target[key]);
+    else if (patch[key] !== null) result[key] = deepPatch(target[key], patch[key]);
   }
   return result;
 }
@@ -109,6 +104,7 @@ export const traverseSchema = (options: CabidelaOptions, definitions: any, obj: 
               cb(merge);
             } else {
               // root level
+              hits++;
               Object.assign(obj, merge);
               delete obj[key];
             }

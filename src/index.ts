@@ -260,24 +260,21 @@ export class Cabidela {
     let matchCount: number = 0;
 
     if (needle.schema.hasOwnProperty("properties")) {
-      const matched = new Set<string>();
       for (let property in needle.schema.properties) {
         const matches = this.parseSubSchema({
           ...needle,
           path: [...needle.path, property],
           schema: needle.schema.properties[property],
         });
-        if (matches > 0) {
-          matched.add(property);
-          matchCount++;
-        }
+        if (matches > 0) matchCount++;
       }
       // defaults may have created the object
       if (object === undefined) object = resolvePath(needle.path, needle.payload);
-      // Every present property that passed is evaluated, even with no matches of its own (e.g. an empty object)
+      // Every present property that passed is evaluated, even with no matches of its own (e.g. an empty object).
+      // An absent one never is, whatever its subschema returned.
       const present = isObject(object);
       for (let property in needle.schema.properties) {
-        if (matched.has(property) || (present && Object.hasOwn(object, property))) {
+        if (present && Object.hasOwn(object, property) && object[property] !== undefined) {
           localEvaluatedProperties.add(prefix + "/" + property);
         }
       }
@@ -308,12 +305,12 @@ export class Cabidela {
       if (object === undefined) object = resolvePath(needle.path, needle.payload);
       // An absent optional object has no required properties to check
       if (object !== undefined || needle.path.length == 0) {
+        // Only presence counts. Defaults applied right away are present by now; deferred ones (in oneOf/anyOf
+        // branches) must not satisfy required, or every branch with defaults would match.
         const present = isObject(object);
-        const missing = needle.schema.required.some((r: string) => {
-          if (present && Object.hasOwn(object, r) && object[r] !== undefined) return false;
-          const path = prefix + "/" + r;
-          return !needle.evaluatedProperties.has(path) && !localEvaluatedProperties.has(path);
-        });
+        const missing = needle.schema.required.some(
+          (r: string) => !(present && Object.hasOwn(object, r) && object[r] !== undefined),
+        );
         if (missing) {
           this.throw(`required properties at '${pathToString(needle.path)}' are '${needle.schema.required}'`, needle);
         }
@@ -391,8 +388,9 @@ export class Cabidela {
 
     // To validate against oneOf, the given data must be valid against exactly one of the given subschemas.
     if (needle.schema.hasOwnProperty("oneOf")) {
-      // An absent optional property has nothing to match against
+      // An absent property has nothing to match against, it only takes the schema's own default
       if (needle.path.length > 0 && !this.isPresent(needle)) {
+        this.applyDefault(needle);
         return 0;
       }
       const rounds = this.parseList(needle.schema.oneOf, needle, (r: number) => r !== 1);
@@ -404,6 +402,11 @@ export class Cabidela {
 
     // To validate against anyOf, the given data must be valid against any (one or more) of the given subschemas.
     if (needle.schema.hasOwnProperty("anyOf")) {
+      // An absent property has nothing to match against, it only takes the schema's own default
+      if (needle.path.length > 0 && !this.isPresent(needle)) {
+        this.applyDefault(needle);
+        return 0;
+      }
       if (this.parseList(needle.schema.anyOf, needle, (r: number) => r !== 0) === 0) {
         if (needle.path.length == 0 || this.isPresent(needle)) {
           this.throw(`anyOf at '${pathToString(needle.path)}' not met`, needle);

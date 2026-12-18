@@ -302,7 +302,7 @@ You can combine `$merge` with `$id` and `$ref` keywords, which get resolved firs
 
 ## $patch
 
-Use can use `$patch` to remove properties from an object.
+You can use `$patch` to remove properties from an object.
 
 Here's how it works:
 
@@ -330,7 +330,7 @@ Resolves to:
 {
   "type": "object",
   "properties": {
-    "p": { "type": "string" },
+    "p": { "type": "string" }
   },
   "additionalProperties": false
 }

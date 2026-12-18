@@ -353,3 +353,37 @@ describe("parent default with anyOf", () => {
     expect(payload).toStrictEqual({ x: "d" });
   });
 });
+
+describe("an absent required property fails whatever its schema", () => {
+  const schemas: Array<[string, any]> = [
+    ["anyOf", { anyOf: [{ type: "string" }, { type: "number" }] }],
+    ["oneOf", { oneOf: [{ type: "string" }, { type: "number" }] }],
+    ["allOf", { allOf: [{ type: "string" }, { minLength: 1 }] }],
+    ["nested anyOf", { anyOf: [{ anyOf: [{ type: "string" }] }, { type: "number" }] }],
+    ["array without items", { type: "array" }],
+    ["true", true],
+  ];
+  for (const [name, x] of schemas) {
+    it(name, () => {
+      const validator = new FakeCabidela({ type: "object", properties: { x }, required: ["x"] });
+      expect(() => validator.validate({})).toThrowError();
+      expect(() => validator.validate({ y: 1 })).toThrowError();
+    });
+    test.skipIf(process.env.AJV)(`${name}, with applyDefaults`, () => {
+      const validator = new FakeCabidela({ type: "object", properties: { x }, required: ["x"] }, { applyDefaults: true });
+      expect(() => validator.validate({})).toThrowError();
+    });
+  }
+});
+
+describe("parent default with oneOf", () => {
+  it("is applied when the property is absent", () => {
+    const validator = new FakeCabidela(
+      { type: "object", properties: { x: { default: "d", oneOf: [{ type: "string" }, { type: "number" }] } } },
+      { applyDefaults: true },
+    );
+    const payload: any = {};
+    validator.validate(payload);
+    expect(payload).toStrictEqual({ x: "d" });
+  });
+});
