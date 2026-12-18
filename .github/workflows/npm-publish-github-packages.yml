@@ -5,6 +5,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22.10.0
+          node-version: 24
       - run: npm install
       - run: npm run build
       - run: npm test
@@ -21,28 +24,43 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      packages: write
+      contents: write # gh release create
+      packages: write # GitHub Packages
+      id-token: write # npm trusted publishing (OIDC), no npm token needed
     steps:
       - uses: actions/checkout@v4
+      # Every push to main runs this workflow, publish only versions that aren't on npm yet
+      - name: Check if this version is already published
+        id: version
+        run: |
+          VERSION=$(jq -r .version package.json)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if curl -sf "https://registry.npmjs.org/@cloudflare%2fcabidela/$VERSION" > /dev/null; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "@cloudflare/cabidela@$VERSION is already on npm, nothing to publish"
+          fi
       - uses: actions/setup-node@v4
+        if: steps.version.outputs.published != 'true'
         with:
-          node-version: 22.10.0
+          # trusted publishing needs Node 22.14+ and npm 11.5.1+
+          node-version: 24
           registry-url: https://registry.npmjs.org/
-      - run: npm install
-      - run: npm run build
-      - run: npm publish
-        env:
-          NODE_AUTH_TOKEN: ${{secrets.NODE_AUTH_TOKEN}}
+      - if: steps.version.outputs.published != 'true'
+        run: npm install
+      - if: steps.version.outputs.published != 'true'
+        run: npm run build
+      - if: steps.version.outputs.published != 'true'
+        run: npm publish
       - uses: actions/setup-node@v4
+        if: steps.version.outputs.published != 'true'
         with:
-          node-version: 22.10.0
+          node-version: 24
           registry-url: https://npm.pkg.github.com/
-      - run: npm install
-      - run: npm run build
-      - run: npm publish
+      - if: steps.version.outputs.published != 'true'
+        run: npm publish
         env:
           NODE_AUTH_TOKEN: ${{secrets.GITHUB_TOKEN}}
-      - run: gh release create v`cat package.json|jq -r .version` --generate-notes
+      - if: steps.version.outputs.published != 'true'
+        run: gh release create "v${{ steps.version.outputs.version }}" --generate-notes
         env:
           GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
