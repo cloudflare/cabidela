@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.3.0] - Unreleased
+## [0.3.0] - 2026-12-18
 
 This release makes validation stricter and closer to the JSON Schema spec. Payloads that passed before may now fail, and vice versa.
 
