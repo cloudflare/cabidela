@@ -1,4 +1,11 @@
-import { resolvePayload, pathToString, traverseSchema, EvaluatedProperties } from "./helpers";
+import {
+  resolvePayload,
+  resolvePath,
+  isObject,
+  pathToString,
+  traverseSchema,
+  EvaluatedProperties,
+} from "./helpers";
 
 // Keywords that don't validate anything
 const ANNOTATIONS = new Set([
@@ -138,21 +145,39 @@ export class Cabidela {
   private parseRest(needle: SchemaNavigation, keyword: "oneOf" | "anyOf"): number {
     let rest = this.rests.get(needle.schema);
     if (rest === undefined) {
-      rest = { ...needle.schema };
-      delete rest[keyword];
-      delete rest.not;
-      if (!Object.keys(rest).some((key) => !ANNOTATIONS.has(key))) rest = null;
-      this.rests.set(needle.schema, rest);
+      // Most schemas have nothing else to check: find out without allocating, and don't cache that
+      for (const key in needle.schema) {
+        if (key !== keyword && key !== "not" && !ANNOTATIONS.has(key)) {
+          rest = {};
+          for (const key in needle.schema) if (key !== keyword && key !== "not") rest[key] = needle.schema[key];
+          this.rests.set(needle.schema, rest);
+          break;
+        }
+      }
     }
-    if (rest === null) {
+    if (rest === undefined) {
       if (!this.isPresent(needle)) this.applyDefault(needle);
       return 1;
     }
     return Math.max(1, this.parseSubSchema({ ...needle, schema: rest }));
   }
 
+  // A oneOf/anyOf/allOf list with the parent schema's type added to each subschema, cached per parent schema.
+  // Without a parent type the list is used as is.
+  private withParentType(cache: WeakMap<object, Array<any>>, schema: any, list: any): Array<any> {
+    if (schema.type === undefined && Array.isArray(list)) return list;
+    let typed = cache.get(schema);
+    if (typed === undefined) {
+      const type = schema.type !== undefined ? { type: schema.type } : {};
+      typed = [];
+      for (const key in list) typed.push(list[key] === false ? false : { ...type, ...list[key] });
+      cache.set(schema, typed);
+    }
+    return typed;
+  }
+
   private isPresent(needle: SchemaNavigation) {
-    return resolvePayload(needle.path, needle.payload).resolvedObject !== undefined;
+    return resolvePath(needle.path, needle.payload) !== undefined;
   }
 
   throwTypeMismatch(needle: SchemaNavigation, types: Set<string>) {
@@ -213,22 +238,21 @@ export class Cabidela {
 
   // Iterates through the properties of an "object" schema
   parseObject(needle: SchemaNavigation): boolean {
-    if (needle.schema.hasOwnProperty("minProperties") || needle.schema.hasOwnProperty("maxProperties")) {
-      const { metadata } = resolvePayload(needle.path, needle.payload);
-      // Properties counts only apply to objects, an absent property isn't checked
-      if (metadata.types.has("object")) {
-        if (metadata.size < needle.schema.minProperties) {
-          this.throw(
-            `minProperties at '${pathToString(needle.path)}' is ${needle.schema.minProperties}, got ${metadata.size}`,
-            needle,
-          );
-        }
-        if (metadata.size > needle.schema.maxProperties) {
-          this.throw(
-            `maxProperties at '${pathToString(needle.path)}' is ${needle.schema.maxProperties}, got ${metadata.size}`,
-            needle,
-          );
-        }
+    let object = resolvePath(needle.path, needle.payload);
+    // child paths are this prefix + "/" + key, same as pathToString([...needle.path, key])
+    const prefix = needle.path.length == 0 ? "" : pathToString(needle.path);
+
+    // Properties counts only apply to objects, an absent property isn't checked
+    if (
+      (needle.schema.hasOwnProperty("minProperties") || needle.schema.hasOwnProperty("maxProperties")) &&
+      isObject(object)
+    ) {
+      const size = Object.keys(object).length;
+      if (size < needle.schema.minProperties) {
+        this.throw(`minProperties at '${pathToString(needle.path)}' is ${needle.schema.minProperties}, got ${size}`, needle);
+      }
+      if (size > needle.schema.maxProperties) {
+        this.throw(`maxProperties at '${pathToString(needle.path)}' is ${needle.schema.maxProperties}, got ${size}`, needle);
       }
     }
 
@@ -248,12 +272,13 @@ export class Cabidela {
           matchCount++;
         }
       }
+      // defaults may have created the object
+      if (object === undefined) object = resolvePath(needle.path, needle.payload);
       // Every present property that passed is evaluated, even with no matches of its own (e.g. an empty object)
-      const { metadata, resolvedObject } = resolvePayload(needle.path, needle.payload);
-      const isObject = metadata.types.has("object");
+      const present = isObject(object);
       for (let property in needle.schema.properties) {
-        if (matched.has(property) || (isObject && Object.hasOwn(resolvedObject, property))) {
-          localEvaluatedProperties.add(pathToString([...needle.path, property]));
+        if (matched.has(property) || (present && Object.hasOwn(object, property))) {
+          localEvaluatedProperties.add(prefix + "/" + property);
         }
       }
     }
@@ -280,13 +305,13 @@ export class Cabidela {
 
     // this has to be last
     if (needle.schema.hasOwnProperty("required")) {
-      const { metadata, resolvedObject } = resolvePayload(needle.path, needle.payload);
+      if (object === undefined) object = resolvePath(needle.path, needle.payload);
       // An absent optional object has no required properties to check
-      if (resolvedObject !== undefined || needle.path.length == 0) {
-        const isObject = metadata.types.has("object");
+      if (object !== undefined || needle.path.length == 0) {
+        const present = isObject(object);
         const missing = needle.schema.required.some((r: string) => {
-          if (isObject && Object.hasOwn(resolvedObject, r) && resolvedObject[r] !== undefined) return false;
-          const path = pathToString([...needle.path, r]);
+          if (present && Object.hasOwn(object, r) && object[r] !== undefined) return false;
+          const path = prefix + "/" + r;
           return !needle.evaluatedProperties.has(path) && !localEvaluatedProperties.has(path);
         });
         if (missing) {
@@ -301,13 +326,7 @@ export class Cabidela {
     let rounds = 0;
     const defaultsCallbacks: any = [];
 
-    let branches = this.branches.get(needle.schema);
-    if (!branches) {
-      const type = needle.schema.type !== undefined ? { type: needle.schema.type } : {};
-      branches = [];
-      for (const option in list) branches.push(list[option] === false ? false : { ...type, ...list[option] });
-      this.branches.set(needle.schema, branches);
-    }
+    const branches = this.withParentType(this.branches, needle.schema, list);
 
     // Each branch records evaluated properties in its own layer, merged only if the branch matches
     const evaluated: Array<EvaluatedProperties> = [];
@@ -396,13 +415,7 @@ export class Cabidela {
 
     // To validate against allOf, the given data must be valid against all of the given subschemas.
     if (needle.schema.hasOwnProperty("allOf")) {
-      let entries = this.allOfs.get(needle.schema);
-      if (entries === undefined) {
-        const type = needle.schema.type !== undefined ? { type: needle.schema.type } : {};
-        entries = [];
-        for (const entry of needle.schema.allOf) entries.push(entry === false ? false : { ...type, ...entry });
-        this.allOfs.set(needle.schema, entries);
-      }
+      const entries = this.withParentType(this.allOfs, needle.schema, needle.schema.allOf);
       try {
         // Each entry only sees the properties evaluated before the allOf, results are combined once all pass
         const evaluated: Array<EvaluatedProperties> = [];

@@ -42,6 +42,7 @@ This release makes validation stricter and closer to the JSON Schema spec. Paylo
 - Fixed `$merge` merging arrays of objects pairwise instead of concatenating them, and crashing when merging an object with an array
 - Up to ~2.8x faster validation of `oneOf`/`anyOf` schemas: errors from rejected branches no longer capture stack traces, and derived `oneOf`/`anyOf`/`allOf` schemas are cached per instance
 - Because of that caching, call `setSchema()` after changing a schema object in place
+- `allOf` now validates each entry separately (see below), which makes it somewhat slower on very small schemas (about 0.2 to 0.6 µs per validation in our benchmarks)
 - `throw()` is now typed as returning `never`
 - The exported `SchemaNavigation` type's `evaluatedProperties` is now an `EvaluatedProperties` instead of a `Set<string>`
 

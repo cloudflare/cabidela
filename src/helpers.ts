@@ -9,16 +9,17 @@ export type metaData = {
 // Evaluated property paths. A layer records its own additions and looks up the rest in its parent, so oneOf/anyOf
 // branches and allOf entries are evaluated without copying, and only merged into the parent if they pass.
 export class EvaluatedProperties {
-  private own = new Set<string>();
+  // created on the first add: most layers never record anything
+  private own: Set<string> | undefined;
   private merged = false;
   constructor(private parent?: EvaluatedProperties) {}
 
   has(path: string): boolean {
-    return this.own.has(path) || (this.parent?.has(path) ?? false);
+    return (this.own?.has(path) ?? false) || (this.parent?.has(path) ?? false);
   }
 
   add(path: string) {
-    this.own.add(path);
+    (this.own ??= new Set()).add(path);
     // e.g. deferred defaults applied after their branch was merged
     if (this.merged) this.parent?.add(path);
     return this;
@@ -30,7 +31,7 @@ export class EvaluatedProperties {
 
   merge() {
     this.merged = true;
-    for (const path of this.own) this.parent?.add(path);
+    if (this.own) for (const path of this.own) this.parent?.add(path);
   }
 }
 
@@ -51,8 +52,6 @@ export const parse$ref = (ref: string) => {
     $path: parts[1].split("/").filter((part: string) => part != ""),
   };
 };
-
-const isObject = (value: any) => typeof value == "object" && value !== null && !Array.isArray(value);
 
 // Arrays are concatenated, objects are merged key by key, otherwise source wins
 function deepMerge(target: any, source: any): any {
@@ -164,6 +163,18 @@ export const traverseSchema = (options: CabidelaOptions, definitions: any, obj: 
      returns undefined
 
   */
+
+// Like resolvePayload, without the metadata
+export const resolvePath = (path: Array<string | number>, obj: any): any => {
+  let value = obj;
+  for (const key of path) {
+    if (!value) return undefined;
+    value = value[key];
+  }
+  return value;
+};
+
+export const isObject = (value: any) => typeof value == "object" && value !== null && !Array.isArray(value);
 
 export const resolvePayload = (path: Array<string | number>, obj: any): resolvedResponse => {
   let resolvedObject = path.reduce(function (prev, curr) {

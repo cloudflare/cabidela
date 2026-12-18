@@ -399,43 +399,46 @@ All of these steps have a cost. Compiling the schema makes sense if you are goin
 
 Cabidela skips the compilation step and validates the payload directly against the schema.
 
-In our benchmarks, Cabidela is significantly faster than Ajv on all operations if you don't reuse the validator. Even when we skip the instantiation and compilation steps from Ajv, Cabidela still performs relatively well.
+In our benchmarks, Cabidela is significantly faster than Ajv on all operations if you don't reuse the validator. If you do reuse a compiled Ajv validator for many payloads, Ajv is faster: between about 3x and 20x in these benchmarks.
 
-Here are some results:
+Here are some results, validating each payload with a new validator (Node.js 22):
 
 ```bash
-  Cabidela - benchmarks/00-basic.bench.js > allOf, two properties
-    1929.61x faster than Ajv
+  Cabidela - benchmarks/00-basic.bench.ts > allOf, two properties
+    1240.92x faster than Ajv
 
-  Cabidela - benchmarks/00-basic.bench.js > allOf, two objects
-    1351.41x faster than Ajv
+  Cabidela - benchmarks/00-basic.bench.ts > allOf, two objects
+    622.13x faster than Ajv
 
-  Cabidela - benchmarks/00-basic.bench.js > anyOf, two conditions
-    227.48x faster than Ajv
+  Cabidela - benchmarks/00-basic.bench.ts > anyOf, two conditions
+    1444.17x faster than Ajv
 
-  Cabidela - benchmarks/00-basic.bench.js > oneOf, two conditions
-    224.49x faster than Ajv
+  Cabidela - benchmarks/00-basic.bench.ts > oneOf, two conditions
+    695.77x faster than Ajv
 
-  Cabidela - benchmarks/80-big-ops.bench.js > Big array payload
-    386.44x faster than Ajv
+  Cabidela - benchmarks/20-chat.bench.ts > Chat messages with oneOf content
+    2.94x faster than Ajv
 
-  Cabidela - benchmarks/80-big-ops.bench.js > Big object payload
-    6.08x faster than Ajv
+  Cabidela - benchmarks/80-big-ops.bench.ts > Big array payload
+    383.63x faster than Ajv
 
-  Cabidela - benchmarks/80-big-ops.bench.js > Deep schema, deep payload
-    59.75x faster than Ajv
+  Cabidela - benchmarks/80-big-ops.bench.ts > Big object payload
+    7.04x faster than Ajv
 
-  Cabidela - benchmarks/80-big-ops.bench.js > allOf, two properties
-   1701.95x faster than Ajv
+  Cabidela - benchmarks/80-big-ops.bench.ts > Deep schema, deep payload
+    58.77x faster than Ajv
 
-  Cabidela - benchmarks/80-big-ops.bench.js > allOf, two objects
-    1307.04x faster than Ajv
+  Cabidela - benchmarks/80-big-ops.bench.ts > allOf, two properties
+    1160.85x faster than Ajv
 
-  Cabidela - benchmarks/80-big-ops.bench.js > anyOf, two conditions
-    207.73x faster than Ajv
+  Cabidela - benchmarks/80-big-ops.bench.ts > allOf, two objects
+    735.63x faster than Ajv
 
-  Cabidela - benchmarks/80-big-ops.bench.js > oneOf, two conditions
-    211.72x faster than Ajv
+  Cabidela - benchmarks/80-big-ops.bench.ts > anyOf, two conditions
+    1400.19x faster than Ajv
+
+  Cabidela - benchmarks/80-big-ops.bench.ts > oneOf, two conditions
+    715.06x faster than Ajv
 ```
 
 We use Vitest's [bench](https://vitest.dev/api/#bench) feature to run the benchmarks. You can find the benchmarks in the [benchmarks](./benchmarks/) folder and you can run them with:

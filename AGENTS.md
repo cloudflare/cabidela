@@ -19,7 +19,9 @@ Node 22 (see `.nvmrc`; CI uses 22.10.0). The code uses `Set.prototype.difference
 - `npm test`: Cabidela test suite.
 - `npm run test-all`: Cabidela suite, then the same suite against AJV (`AJV=true`).
 - `npm run build`: builds `dist/` (CJS, ESM, `.d.ts`) with tsup.
-- `npm run benchmark`: benchmarks.
+- `npm run benchmark`: benchmarks. The README's numbers come from the "single" rounds (a new validator per payload); update them when performance changes.
+
+Performance: most users create a new `Cabidela` per payload, so per-instance caches don't help them and their setup cost counts. Don't cache what's cheap to recompute, avoid `delete` and per-call object copies in hot paths, and use `resolvePath`/`isObject` instead of `resolvePayload` when you don't need the metadata.
 
 ## Testing rules
 
