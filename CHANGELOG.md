@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- Fixed `multipleOf` rejecting valid decimals. For example, `{ type: "number", multipleOf: 0.01 }` rejected `0.05`
+
 ## [0.3.0] - 2026-12-18
 
 This release makes validation stricter and closer to the JSON Schema spec. Payloads that passed before may now fail, and vice versa.
