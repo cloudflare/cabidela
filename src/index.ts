@@ -549,7 +549,12 @@ export class Cabidela {
             if (needle.schema.hasOwnProperty("exclusiveMaximum") && resolvedObject >= needle.schema.exclusiveMaximum) {
               this.throw(`'${pathToString(needle.path)}' must be < ${needle.schema.exclusiveMaximum}`, needle);
             }
-            if (needle.schema.hasOwnProperty("multipleOf") && resolvedObject % needle.schema.multipleOf !== 0) {
+            // `%` alone rejects decimals (0.05 % 0.01 isn't 0), so a whole quotient also counts, as in AJV
+            if (
+              needle.schema.hasOwnProperty("multipleOf") &&
+              resolvedObject % needle.schema.multipleOf !== 0 &&
+              !Number.isInteger(resolvedObject / needle.schema.multipleOf)
+            ) {
               this.throw(`'${pathToString(needle.path)}' must be multiple of ${needle.schema.multipleOf}`, needle);
             }
             break;

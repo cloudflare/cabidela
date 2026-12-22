@@ -60,3 +60,29 @@ describe("array without items", () => {
     expect(() => validator.validate({ a: { x: 1 } })).toThrowError();
   });
 });
+
+describe("multipleOf with decimals", () => {
+  test.each([
+    [0.0075, 0.0001],
+    [0.05, 0.01],
+    [12.5, 0.1],
+    [1.1, 0.1],
+    [-0.05, 0.01],
+    [0, 0.01],
+    [4.5, 1.5],
+  ])("%d is a multiple of %d", (value, multipleOf) => {
+    const validator = new FakeCabidela({ type: "number", multipleOf });
+    expect(() => validator.validate(value)).not.toThrowError();
+  });
+
+  test.each([
+    [0.00751, 0.0001],
+    [0.055, 0.01],
+    [12.55, 0.1],
+    [35, 1.5],
+    [7, 2],
+  ])("%d is not a multiple of %d", (value, multipleOf) => {
+    const validator = new FakeCabidela({ type: "number", multipleOf });
+    expect(() => validator.validate(value)).toThrowError();
+  });
+});
