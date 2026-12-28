@@ -1,4 +1,4 @@
-import { expect, test, describe, it } from "vitest";
+import { expect, test, describe } from "vitest";
 import { FakeCabidela } from "./lib/fake-cabidela";
 
 describe("errorMessages simple", () => {

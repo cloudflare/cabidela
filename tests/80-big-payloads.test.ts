@@ -72,7 +72,7 @@ describe("Big object payload", () => {
 
   let validator = new FakeCabidela(schema);
 
-  const nestedPayload = (depth) =>
+  const nestedPayload = (depth: number) =>
     Array.from({ length: depth }, () => "child").reduce(
       (prev, current) => ({ [current]: { image: Array.from({ length: 100 }, (_, i) => i + 1), ...prev } }),
       {},
@@ -90,8 +90,8 @@ describe("Big object payload", () => {
 });
 
 describe("Deep schema, deep payload", () => {
-  const nestedSchema = (depth) =>
-    Array.from({ length: depth }, () => "properties").reduce(
+  const nestedSchema = (depth: number) =>
+    Array.from({ length: depth }, () => "properties").reduce<any>(
       (prev, current) => ({
         type: "object",
         [current]: {
@@ -121,7 +121,7 @@ describe("Deep schema, deep payload", () => {
       },
     );
 
-  const nestedPayload = (depth) =>
+  const nestedPayload = (depth: number) =>
     Array.from({ length: depth }, () => "child").reduce(
       (prev, current) => ({ image: Array.from({ length: 100 }, (_, i) => i + 1), [current]: { ...prev } }),
       {

@@ -1,7 +1,7 @@
-import { expect, test, describe, it } from "vitest";
+import { expect, describe, it } from "vitest";
 import { FakeCabidela } from "./lib/fake-cabidela";
 import { schemaBlocks } from "./lib/subschemas";
-import fs from "fs";
+import fs from "node:fs";
 
 describe("Same property names, different branches", () => {
   let schema = {

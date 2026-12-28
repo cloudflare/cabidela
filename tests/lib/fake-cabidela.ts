@@ -11,7 +11,6 @@ export class FakeCabidela {
   constructor(schema: any, options?: any) {
     this.schema = schema;
     this.options = options || {};
-    this.ajv;
     this.newInstance();
   }
 
@@ -33,7 +32,7 @@ export class FakeCabidela {
       }
       this.validator = this.ajv.compile(this.schema);
     } else if (process.env.AJVStatic || this.options.useAJVStatic) {
-      this.validator = Validators[`#/definitions/${this.schema.$id}`];
+      this.validator = (Validators as any)[`#/definitions/${this.schema.$id}`];
       if (!this.validator) {
         throw new Error(`Validator for "#/definitions/${this.schema.$id}" not found`);
       }
