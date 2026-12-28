@@ -1,4 +1,4 @@
-import { expect, describe, test } from "vitest";
+import { expect, describe, test } from "vite-plus/test";
 import { FakeCabidela } from "./lib/fake-cabidela";
 
 describe("$merge", () => {

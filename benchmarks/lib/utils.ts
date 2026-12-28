@@ -1,4 +1,5 @@
-import { bench } from "vitest";
+import { test } from "vite-plus/test";
+import type { BenchRegistration } from "vite-plus/test";
 import { FakeCabidela } from "../../tests/lib/fake-cabidela";
 const benchDefaultOptions = { throws: true };
 
@@ -15,36 +16,22 @@ export const benchEngines = (schema: any, testFn: any, iterations: number, optio
     }
   }
 
-  bench(
-    "Cabidela",
-    () => {
-      testFn(validator || new FakeCabidela(schema));
-    },
-    {
-      ...benchDefaultOptions,
-      iterations,
-    },
-  );
-  bench(
-    "Ajv",
-    () => {
-      testFn(validatorAJV || new FakeCabidela(schema, { useAJV: true }));
-    },
-    {
-      ...benchDefaultOptions,
-      iterations,
-    },
-  );
-  if (options?.$id) {
-    bench(
-      "Ajv static",
-      () => {
-        testFn(validatorAJVStatic || new FakeCabidela({ ...schema, $id: options?.$id }, { useAJVStatic: true }));
-      },
-      {
-        ...benchDefaultOptions,
-        iterations,
-      },
-    );
-  }
+  test("engines", { timeout: 120_000 }, async ({ bench }) => {
+    const engines: Array<BenchRegistration<string>> = [
+      bench("Cabidela", () => {
+        testFn(validator || new FakeCabidela(schema));
+      }),
+      bench("Ajv", () => {
+        testFn(validatorAJV || new FakeCabidela(schema, { useAJV: true }));
+      }),
+    ];
+    if (options?.$id) {
+      engines.push(
+        bench("Ajv static", () => {
+          testFn(validatorAJVStatic || new FakeCabidela({ ...schema, $id: options?.$id }, { useAJVStatic: true }));
+        }),
+      );
+    }
+    await bench.compare(...engines, { ...benchDefaultOptions, iterations });
+  });
 };

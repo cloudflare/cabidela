@@ -1,4 +1,4 @@
-import { expect, describe, it } from "vitest";
+import { expect, describe, it } from "vite-plus/test";
 import { FakeCabidela } from "./lib/fake-cabidela";
 
 let schema = {

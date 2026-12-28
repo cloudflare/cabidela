@@ -1,4 +1,4 @@
-import { describe } from "vitest";
+import { describe } from "vite-plus/test";
 import { benchEngines } from "./lib/utils";
 import { chatSchema, chatPayload } from "./lib/schemas-n-payloads";
 

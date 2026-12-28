@@ -1,11 +1,11 @@
-import { bench, describe, test } from "vitest";
+import { test } from "vite-plus/test";
 import { schemaBlocks } from "../tests/lib/subschemas";
 import { Cabidela } from "../src";
 
 const benchDefaultOptions = { throws: true, iterations: 10000 };
 
-describe(`$merge'd payload vs clean`, () => {
-  bench(
+test(`$merge'd payload vs clean`, { timeout: 120_000 }, async ({ bench }) => {
+  const merge = bench(
     "$merge",
     () => {
       let schema = {
@@ -48,11 +48,10 @@ describe(`$merge'd payload vs clean`, () => {
         ],
       };
 
-      const cabidela = new Cabidela(schema, { subSchemas: schemaBlocks, useMerge: true, applyDefaults: true });
+      return new Cabidela(schema, { subSchemas: schemaBlocks, useMerge: true, applyDefaults: true });
     },
-    benchDefaultOptions,
   );
-  bench(
+  const clean = bench(
     "clean",
     () => {
       let schema = {
@@ -378,8 +377,8 @@ describe(`$merge'd payload vs clean`, () => {
         ],
       };
 
-      const cabidela = new Cabidela(schema, { applyDefaults: true });
+      return new Cabidela(schema, { applyDefaults: true });
     },
-    benchDefaultOptions,
   );
+  await bench.compare(merge, clean, benchDefaultOptions);
 });

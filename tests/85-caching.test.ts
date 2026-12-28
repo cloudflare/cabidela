@@ -1,4 +1,4 @@
-import { expect, describe, it, test } from "vitest";
+import { expect, describe, it, test } from "vite-plus/test";
 import { FakeCabidela } from "./lib/fake-cabidela";
 import { Cabidela } from "../src";
 
