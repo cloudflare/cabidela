@@ -68,6 +68,7 @@ describe("$merge", () => {
     const cabidela = new FakeCabidela(schema, { useMerge: true });
     schema = cabidela.getSchema();
     expect(schema).toStrictEqual({
+      $defs: { max_tokens: 250 },
       type: "object",
       properties: { p: { type: "string" }, q: { type: "string", maxLength: 250 } },
       additionalProperties: false,

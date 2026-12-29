@@ -71,7 +71,6 @@ export class Cabidela {
     };
     if (this.schema.hasOwnProperty("$defs")) {
       this.definitions["$defs"] = this.schema["$defs"];
-      delete this.schema["$defs"];
     }
     if ((this.options.subSchemas as []).length > 0) {
       for (const subSchema of this.options.subSchemas as []) {

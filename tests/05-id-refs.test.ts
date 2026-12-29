@@ -69,6 +69,16 @@ describe("ref and subschema", () => {
     const cabidela = new FakeCabidela(schema, { subSchemas: [contactSchema] });
     const cs = cabidela.getSchema();
     expect(cs).toStrictEqual({
+      $defs: {
+        balance: {
+          type: "object",
+          properties: {
+            currency: { type: "string" },
+            amount: { type: "number" },
+          },
+          required: ["currency", "amount"],
+        },
+      },
       $id: "http://example.com/schemas/main",
       type: "object",
       properties: {
