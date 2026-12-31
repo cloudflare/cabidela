@@ -8,15 +8,15 @@
   "author": "Celso Martinho <celso@cloudflare.com>",
   "license": "Cloudflare",
   "scripts": {
-    "test": "npm run test-cabidela",
-    "test-all": "npm run test-cabidela && npm run test-ajv",
+    "test": "vp run test-cabidela",
+    "test-all": "vp run test-cabidela && vp run test-ajv",
     "test-cabidela": "vp test run --dir tests --reporter=verbose",
     "test-ajv": "AJV=true vp test run --dir tests --reporter=verbose",
     "benchmark": "vp test bench --dir benchmarks --reporter=verbose --watch false",
-    "build": "vp pack",
+    "build": "vp run pack",
     "check": "vp check",
     "check:fix": "vp check --fix",
-    "dry-publish": "npm pack --dry-run"
+    "dry-publish": "vp run build && npm pack --dry-run"
   },
   "keywords": [
     "json-schema",

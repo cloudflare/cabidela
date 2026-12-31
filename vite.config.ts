@@ -13,6 +13,12 @@ export default defineConfig({
     // helper functions would silently ignore writes to a frozen schema instead of throwing.
     outputOptions: { strict: true, esModule: true },
   },
+  run: {
+    tasks: {
+      // `npm run build` runs this. The output comes from the cache when no input changed.
+      pack: { command: "vp pack" },
+    },
+  },
   check: {
     fmt: false, // The repo has no formatter.
   },
