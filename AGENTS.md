@@ -21,7 +21,7 @@ Development needs Node 22.18+ or 24.11+ (see `.nvmrc`; CI uses Node 24, which np
 - `npm test`: Cabidela test suite.
 - `npm run test-all`: Cabidela suite, then the same suite against AJV (`AJV=true`).
 - `npm run build`: builds `dist/` (CJS, ESM, `.d.ts`) with `vp pack`.
-- `npm run lint`: lints and type-checks with Oxlint. Rules that are off are listed with reasons in `vite.config.ts`.
+- `npm run check`: lints and type-checks with `vp check`; `npm run check:fix` also applies safe lint fixes. The repo has no formatter. Rules that are off are listed with reasons in `vite.config.ts`.
 - `npm run benchmark`: benchmarks. The README's numbers come from the "single" rounds (a new validator per payload); update them when performance changes.
 
 Performance: most users create a new `Cabidela` per payload, so per-instance caches don't help them and their setup cost counts. Don't cache what's cheap to recompute, avoid `delete` and per-call object copies in hot paths, and use `resolvePath`/`isObject` instead of `resolvePayload` when you don't need the metadata.

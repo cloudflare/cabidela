@@ -14,7 +14,8 @@
     "test-ajv": "AJV=true vp test run --dir tests --reporter=verbose",
     "benchmark": "vp test bench --dir benchmarks --reporter=verbose --watch false",
     "build": "vp pack",
-    "lint": "vp lint",
+    "check": "vp check",
+    "check:fix": "vp check --fix",
     "dry-publish": "npm pack --dry-run"
   },
   "keywords": [

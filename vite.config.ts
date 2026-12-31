@@ -13,11 +13,17 @@ export default defineConfig({
     // helper functions would silently ignore writes to a frozen schema instead of throwing.
     outputOptions: { strict: true, esModule: true },
   },
+  check: {
+    fmt: false, // The repo has no formatter.
+  },
   lint: {
     extends: [cloudflare],
     env: cloudflare.env,
+    jsPlugins: [...(cloudflare.jsPlugins ?? []), { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
     ignorePatterns: [...cloudflare.ignorePatterns, "demo/**", "tests/lib/static-validators.js"],
     rules: {
+      "vite-plus/prefer-vite-plus-imports": "error",
+
       // Schemas and payloads are arbitrary JSON and typed `any` throughout, including in the public API.
       "typescript/no-explicit-any": "off",
       "typescript/no-unsafe-argument": "off",
