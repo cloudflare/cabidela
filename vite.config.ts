@@ -16,7 +16,8 @@ export default defineConfig({
   run: {
     tasks: {
       // `npm run build` runs this. The output comes from the cache when no input changed.
-      pack: { command: "vp pack" },
+      // `vp pack` does not fail on type errors, so check types first.
+      pack: { command: ["vp check --no-fmt --no-lint", "vp pack"] },
     },
   },
   check: {
