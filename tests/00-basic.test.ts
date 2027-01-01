@@ -1,4 +1,4 @@
-import { expect, test, describe } from "vitest";
+import { expect, test, describe } from "vite-plus/test";
 import { Cabidela } from "../src";
 import { getMetaData } from "../src/helpers";
 
@@ -26,7 +26,6 @@ describe("new class and validate", () => {
 
 // https://json-schema.org/understanding-json-schema/reference/type.html
 describe("getMetaData", () => {
-  const validator = new Cabidela({});
   test("42 is number", () => {
     expect(getMetaData(42).types).toContain("number");
   });
@@ -147,19 +146,19 @@ describe("getMetaData", () => {
     expect(getMetaData(undefined).types).not.toContain("null");
   });
   test(`binary array`, () => {
-    expect(getMetaData(Array.from({ length: 100 }, (_, i) => i + 1)).types)
-      .toContain("array")
-      .toContain("binary");
-    expect(getMetaData(["a", "b", "c"]).types)
-      .toContain("array")
-      .toContain("binary");
+    const numbers = getMetaData(Array.from({ length: 100 }, (_, i) => i + 1)).types;
+    expect(numbers).toContain("array");
+    expect(numbers).toContain("binary");
+    const strings = getMetaData(["a", "b", "c"]).types;
+    expect(strings).toContain("array");
+    expect(strings).toContain("binary");
   });
   test(`object properties`, () => {
     expect(getMetaData({ a: 1, b: 2, c: 3 }).types).toContain("object");
-    expect(getMetaData({ a: 1, b: 2, c: 3 }).properties)
-      .toContain("a")
-      .toContain("b")
-      .toContain("c");
+    const { properties } = getMetaData({ a: 1, b: 2, c: 3 });
+    expect(properties).toContain("a");
+    expect(properties).toContain("b");
+    expect(properties).toContain("c");
     expect(getMetaData({ a: 1, b: 2, c: 3 }).size).toBe(3);
   });
 });

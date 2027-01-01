@@ -443,7 +443,7 @@ Here are some results, validating each payload with a new validator (Node.js 22)
     715.06x faster than Ajv
 ```
 
-We use Vitest's [bench](https://vitest.dev/api/#bench) feature to run the benchmarks. You can find the benchmarks in the [benchmarks](./benchmarks/) folder and you can run them with:
+We use Vitest's [bench](https://vitest.dev/guide/benchmarking) feature to run the benchmarks. You can find the benchmarks in the [benchmarks](./benchmarks/) folder and you can run them with:
 
 ```bash
 npm run benchmark

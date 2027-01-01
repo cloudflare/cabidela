@@ -13,12 +13,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
         with:
           node-version: 24
+          run-install: false
+      # Not `vp install`: without a lockfile it picks pnpm.
       - run: npm install
-      - run: npm run build
-      - run: npm test
+      - run: vp run build
+      - run: vp run test
 
   publish-packages:
     needs: build
@@ -39,23 +41,25 @@ jobs:
             echo "published=true" >> "$GITHUB_OUTPUT"
             echo "@cloudflare/cabidela@$VERSION is already on npm, nothing to publish"
           fi
-      - uses: actions/setup-node@v4
+      - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
         if: steps.version.outputs.published != 'true'
         with:
           # trusted publishing needs Node 22.14+ and npm 11.5.1+
           node-version: 24
           registry-url: https://registry.npmjs.org/
+          run-install: false
       - if: steps.version.outputs.published != 'true'
         run: npm install
       - if: steps.version.outputs.published != 'true'
-        run: npm run build
+        run: vp run build
       - if: steps.version.outputs.published != 'true'
         run: npm publish
-      - uses: actions/setup-node@v4
+      - uses: voidzero-dev/setup-vp@4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060 # v1.23.3
         if: steps.version.outputs.published != 'true'
         with:
           node-version: 24
           registry-url: https://npm.pkg.github.com/
+          run-install: false
       - if: steps.version.outputs.published != 'true'
         run: npm publish
         env:

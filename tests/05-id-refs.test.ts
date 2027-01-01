@@ -1,6 +1,5 @@
-import { expect, describe, test } from "vitest";
+import { expect, describe, test } from "vite-plus/test";
 import { FakeCabidela } from "./lib/fake-cabidela";
-import { getMetaData } from "../src/helpers";
 
 describe("ref and subschema", () => {
   let schema: any;

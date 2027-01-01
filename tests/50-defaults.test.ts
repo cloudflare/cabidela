@@ -1,4 +1,4 @@
-import { expect, test, describe, it } from "vitest";
+import { expect, test, describe, it } from "vite-plus/test";
 import { FakeCabidela } from "./lib/fake-cabidela";
 
 let cabidela = new FakeCabidela({}, { applyDefaults: true });

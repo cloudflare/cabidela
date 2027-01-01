@@ -8,13 +8,15 @@
   "author": "Celso Martinho <celso@cloudflare.com>",
   "license": "Cloudflare",
   "scripts": {
-    "test": "npm run test-cabidela",
-    "test-all": "npm run test-cabidela && npm run test-ajv",
-    "test-cabidela": "vitest run --dir tests --reporter=verbose",
-    "test-ajv": "AJV=true vitest run --dir tests --reporter=verbose",
-    "benchmark": "vitest bench --dir benchmarks --reporter=verbose --watch false",
-    "build": "rm -rf dist/ && tsup src/index.ts --format cjs,esm --dts --config tsconfig.json",
-    "dry-publish": "npm pack --dry-run"
+    "test": "vp run test-cabidela",
+    "test-all": "vp run test-cabidela && vp run test-ajv",
+    "test-cabidela": "vp test run --dir tests --reporter=verbose",
+    "test-ajv": "AJV=true vp test run --dir tests --reporter=verbose",
+    "benchmark": "vp test bench --dir benchmarks --reporter=verbose --watch false",
+    "build": "vp run pack",
+    "check": "vp check",
+    "check:fix": "vp check --fix",
+    "dry-publish": "vp run build && npm pack --dry-run"
   },
   "keywords": [
     "json-schema",
@@ -38,13 +40,16 @@
     "url": "https://github.com/cloudflare/cabidela/issues"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "0.4.0",
     "@types/node": "^22.13.1",
-    "@vitest/ui": "^3.0.3",
+    "@vitest/ui": "5.1.2",
     "ajv": "^8.17.1",
     "ajv-errors": "^3.0.0",
     "ajv-merge-patch": "^5.0.1",
-    "tsup": "^8.3.6",
     "typescript": "^5.7.3",
-    "vitest": "^3.0.3"
+    "vite-plus": "1.12.0"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000"
   }
 }

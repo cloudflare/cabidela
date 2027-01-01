@@ -1,7 +1,6 @@
-import { bench, describe, test } from "vitest";
+import { describe } from "vite-plus/test";
 import { benchEngines } from "./lib/utils";
 import { allOfSimple, allOfTwo, anyOfTwo, oneOfTwo } from "./lib/schemas-n-payloads";
-import { FakeCabidela } from "../tests/lib/fake-cabidela";
 
 const round = (prefix: string, options?: any) => {
   describe(`${prefix}: allOf, two properties`, () => {

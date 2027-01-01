@@ -22,7 +22,6 @@ ajvErrors(ajv);
 ajv.addFormat("binary", true);
 const moduleCode: string = standaloneCode(ajv);
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 // require("ajv/dist/runtime/ucs2length").default;
 
 // fixes https://github.com/ajv-validator/ajv/issues/2209 temporarily
